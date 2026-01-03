@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Ghost Writer Physics</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
+    <style>
+        body { margin: 0; overflow: hidden; background: #1a1a1a; font-family: sans-serif; }
+        #controls { position: absolute; top: 20px; left: 20px; z-index: 10; }
+        button { padding: 10px 20px; font-size: 16px; cursor: pointer; border-radius: 5px; border: none; background: #00ff88; color: #000; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div id="controls">
+        <button onclick="startListening()">Start Speaking</button>
+    </div>
+
+    <script>
+        // 1. Setup Matter.js Physics Engine
+        const { Engine, Render, Runner, Bodies, Composite } = Matter;
+        const engine = Engine.create();
+        const render = Render.create({
+            element: document.body,
+            engine: engine,
+            options: { width: window.innerWidth, height: window.innerHeight, wireframes: false, background: 'transparent' }
+        });
+
+        // Add a floor so words don't fall forever
+        const ground = Bodies.rectangle(window.innerWidth/2, window.innerHeight, window.innerWidth, 60, { isStatic: true });
+        Composite.add(engine.world, ground);
+
+        Render.run(render);
+        Runner.run(Runner.create(), engine);
+
+        // 2. Setup Speech Recognition
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        const recognition = new SpeechRecognition();
+        recognition.continuous = true;
+        recognition.interimResults = false; // Only spawn final words
+
+        recognition.onresult = (event) => {
+            const lastResultIndex = event.results.length - 1;
+            const text = event.results[lastResultIndex][0].transcript.trim();
+            const words = text.split(' ');
+            
+            // Spawn the last word spoken as a physics object
+            const latestWord = words[words.length - 1];
+            spawnWord(latestWord);
+        };
+
+        function spawnWord(text) {
+            const x = Math.random() * (window.innerWidth - 100) + 50;
+            // Create a rectangle that represents the word
+            const box = Bodies.rectangle(x, 0, text.length * 15, 40, {
+                restitution: 0.6, // Bounciness
+                render: {
+                    fillStyle: '#00ff88',
+                    text: { content: text, color: '#000', size: 20 } // Conceptually, custom rendering needed for text
+                }
+            });
+            
+            // Note: Standard Matter.js doesn't draw text inside shapes. 
+            // In a full app, we'd use a custom render function to draw the string.
+            Composite.add(engine.world, box);
+        }
+
+        function startListening() {
+            recognition.start();
+        }
+    </script>
+</body>
+</html>
